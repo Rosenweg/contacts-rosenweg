@@ -39,6 +39,8 @@ class SettingsActivity : SimpleActivity() {
         setContentView(binding.root)
         setupEdgeToEdge(padBottomSystem = listOf(binding.settingsNestedScrollview))
         setupMaterialScrollListener(binding.settingsNestedScrollview, binding.settingsAppbar)
+        // Rosenweg: gemeinsamer Abschnitt (Konto und Nextcloud, Updates, Ueber) ganz oben
+        RosenwegEinstellungen.einbinden(this, binding.settingsHolder) { launchAbout() }
     }
 
     override fun onResume() {
@@ -46,9 +48,6 @@ class SettingsActivity : SimpleActivity() {
         setupTopAppBar(binding.settingsAppbar, NavigationIcon.Arrow)
 
         setupCustomizeColors()
-        binding.settingsRwUpdatesHolder.setOnClickListener {
-            ch.rosenweg4303.updater.RosenwegUpdater.jetztPruefen(this)
-        }
         setupNextcloud()
         setupManageShownContactFields()
         setupManageShownTabs()
@@ -91,17 +90,10 @@ class SettingsActivity : SimpleActivity() {
     }
 
     /**
-     * Rosenweg: Adressbuecher der Rosenweg-Nextcloud (CardDAV direkt, commons-rosenweg). Anmelden ueber
-     * die Seite "Rosenweg-Nextcloud" (auf dem eigenen Handy mit dem Anmeldeschirm: Karte oder Konto).
+     * Rosenweg: Adressbuecher der Rosenweg-Nextcloud (CardDAV direkt, commons-rosenweg). Anmelden und Stand
+     * zeigt der gemeinsame Rosenweg-Abschnitt oben ("Konto und Nextcloud"); hier bleibt das Abgleich-Protokoll.
      */
     private fun setupNextcloud() {
-        binding.settingsNextcloud.text = ch.rosenweg4303.cloud.CloudStatus.kurz(this)
-        binding.settingsNextcloudHolder.setOnClickListener {
-            startActivity(
-                android.content.Intent(this, ch.rosenweg4303.cloud.AnmeldenActivity::class.java)
-                    .putExtra(ch.rosenweg4303.cloud.AnmeldenActivity.EXTRA_BESCHREIBUNG, RosenwegNextcloud.BESCHREIBUNG)
-            )
-        }
         val art = ch.rosenweg4303.cloud.dav.NextcloudDav.Art.ADRESSEN
         val protokoll = ch.rosenweg4303.cloud.dav.AbgleichProtokoll(this, art)
         val anzahl = protokoll.liste().size
@@ -115,9 +107,7 @@ class SettingsActivity : SimpleActivity() {
             }) { setupNextcloud() }
         }
         // zurueck von der Anmeldung (oder Abmeldung): gleich abgleichen
-        RosenwegNextcloud.abgleichen(this, sofort = true) {
-            binding.settingsNextcloud.text = ch.rosenweg4303.cloud.CloudStatus.kurz(this)
-        }
+        RosenwegNextcloud.abgleichen(this, sofort = true)
     }
 
     private fun setupManageShownContactFields() {
