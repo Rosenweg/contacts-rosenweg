@@ -51,6 +51,9 @@ room = [
     "androidx-room-runtime",
 ]
 [plugins]
+# Nur auf den Klassenpfad (apply false): AGP 9 nutzt sonst sein eingebautes Kotlin-Gradle-Plugin,
+# das JVM-Target 25 nicht kennt. So gilt die Kotlin-Fassung oben.
+kotlinAndroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 android = { id = "com.android.application", version.ref = "gradlePlugins-agp" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
