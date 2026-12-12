@@ -10,14 +10,23 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.IBinder
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.provider.ContactsContract
 import android.util.Log
+import androidx.room.InvalidationTracker
 import androidx.work.WorkerParameters
 import ch.rosenweg4303.cloud.Konto
 import ch.rosenweg4303.cloud.KontoSpeicher
 import ch.rosenweg4303.cloud.dav.DavArbeit
 import ch.rosenweg4303.cloud.dav.DavPlaner
+import ch.rosenweg4303.cloud.dav.AbgleichProtokoll
 import ch.rosenweg4303.cloud.dav.KontakteAbgleich
+import ch.rosenweg4303.cloud.dav.NextcloudDav
+import ch.rosenweg4303.cloud.dav.SpeicherKontakteAbgleich
+import org.fossify.commons.databases.ContactsDatabase
+import org.fossify.commons.helpers.SMT_PRIVATE
 import org.fossify.commons.extensions.hasPermission
 import org.fossify.commons.helpers.PERMISSION_READ_CONTACTS
 import org.fossify.commons.helpers.PERMISSION_WRITE_CONTACTS
@@ -49,18 +58,33 @@ object RosenwegNextcloud {
     const val KONTOTYP = "ch.rosenweg4303.contacts.nextcloud"
     private const val ABSTAND_MS = 2 * 60 * 1000L
     const val APP = "Rosenweg Kontakte (Android)"
+    const val TELEFON_APP = "ch.rosenweg4303.phone"
     const val BESCHREIBUNG = "Deine Adressbücher aus der Rosenweg-Nextcloud erscheinen hier. Was du hier " +
         "einträgst oder änderst, geht sofort zurück in die Nextcloud – mit Fotos, Gruppen und Geburtstagen."
 
+    /** Geteilte Telefone: Android-Adressbuch, Ausloeser auf dessen Inhalte. */
     val PLAN = DavPlaner.Plan("kontakte", KontakteArbeit::class.java, listOf(ContactsContract.AUTHORITY_URI))
+
+    /** Provider der App (MyContactsContentProvider); dient auch als Ausloeser fuer den Abgleich. */
+    val LOKAL_URI: Uri = Uri.parse("content://ch.rosenweg4303.commons.contactsprovider/contacts")
+
+    /** Private Handys: eigener Speicher; Ausloeser auf den eigenen Provider (siehe [beobachten]). */
+    val PLAN_PRIVAT = DavPlaner.Plan("kontakte", KontakteArbeit::class.java, listOf(LOKAL_URI))
+
+    fun plan(c: Context) = if (privat(c)) PLAN_PRIVAT else PLAN
 
     @Volatile private var zuletzt = 0L
 
-    private fun berechtigt(c: Context) =
-        c.hasPermission(PERMISSION_READ_CONTACTS) && c.hasPermission(PERMISSION_WRITE_CONTACTS)
+    /** Privat braucht es keine Kontaktrechte: die Kontakte liegen in der App. */
+    fun berechtigt(c: Context) = privat(c) ||
+        (c.hasPermission(PERMISSION_READ_CONTACTS) && c.hasPermission(PERMISSION_WRITE_CONTACTS))
 
-    /** Gibt es das Nextcloud-Konto? Dann nur noch Nextcloud als Ziel fuer neue Kontakte. */
-    fun aktiv(c: Context) = AccountManager.get(c).getAccountsByType(KONTOTYP).isNotEmpty()
+    /**
+     * Mit der Nextcloud verbunden? Geteilt: das Konto "Rosenweg-Nextcloud" im Android-Adressbuch.
+     * Privat: Nextcloud-Zugang gespeichert (die Kontakte liegen in der App, ohne Android-Konto).
+     */
+    fun aktiv(c: Context) = if (privat(c)) KontoSpeicher(c).laden() != null
+    else AccountManager.get(c).getAccountsByType(KONTOTYP).isNotEmpty()
 
     /**
      * Stefan 27.11.2026: Die App zeigt NUR Kontakte aus der Nextcloud. Alle anderen Quellen auf dem
@@ -70,7 +94,11 @@ object RosenwegNextcloud {
      * Abgleich neu setzen (neue Konten kommen dazu). true = geaendert.
      */
     fun quellenFestlegen(c: Context): Boolean {
-        val ignoriert = c.getAllContactSources().filter { it.type != KONTOTYP }.map { it.getFullIdentifier() }
+        val privat = privat(c)
+        // privat (12.12.2026): nur die eigene Ablage der App (SMT_PRIVATE) - dort liegt die Nextcloud
+        if (privat && !c.config.showPrivateContacts) c.config.showPrivateContacts = true
+        val unsere = if (privat) SMT_PRIVATE else KONTOTYP
+        val ignoriert = c.getAllContactSources().filter { it.type != unsere }.map { it.getFullIdentifier() }
             .filter { it.isNotEmpty() }.toHashSet()
         if (c.baseConfig.ignoredContactSources == ignoriert) return false
         c.baseConfig.ignoredContactSources = ignoriert
@@ -106,21 +134,7 @@ object RosenwegNextcloud {
      * von einer anderen App zum Ansehen/Bearbeiten geschickt? Dann nicht zeigen (aber nie loeschen).
      */
     fun fremd(c: Context, contact: org.fossify.commons.models.contacts.Contact) =
-        privat(c) && contact.source != KontakteAbgleich.KONTO_NAME && !mitNextcloud(c, contact.contactId)
-
-    /** Gehoert zum (zusammengefassten) Android-Kontakt auch ein Roh-Kontakt der Nextcloud? */
-    private fun mitNextcloud(c: Context, contactId: Int): Boolean {
-        val r = ContactsContract.RawContacts.CONTENT_URI
-        val wo = "${ContactsContract.RawContacts.CONTACT_ID}=? AND " +
-            "${ContactsContract.RawContacts.ACCOUNT_TYPE}=? AND ${ContactsContract.RawContacts.DELETED}=0"
-        val spalten = arrayOf(ContactsContract.RawContacts._ID)
-        return try {
-            c.contentResolver.query(r, spalten, wo, arrayOf("$contactId", KONTOTYP), null)?.use { it.count > 0 } == true
-        } catch (e: SecurityException) {
-            Log.w(TAG, "mitNextcloud: ${e.javaClass.simpleName}")
-            false
-        }
-    }
+        privat(c) && contact.source != SMT_PRIVATE
 
     /** Leere Kontaktliste auf dem privaten Handy erklaeren; null = Fossify-Standard (geteiltes Telefon). */
     fun leerText(c: Context): Pair<String, String>? = when {
@@ -139,6 +153,7 @@ object RosenwegNextcloud {
 
     /** Nur die Gruppen der Nextcloud (CATEGORIES) - keine Gruppen anderer Konten oder lokale. */
     fun gruppen(c: Context, alle: ArrayList<Group>): ArrayList<Group> {
+        if (privat(c)) return ArrayList(alle.filter { it.isPrivateSecretGroup() })
         val g = ContactsContract.Groups.CONTENT_URI
         val wo = "${ContactsContract.Groups.ACCOUNT_TYPE}=? AND ${ContactsContract.Groups.DELETED}=0"
         val unsere = c.contentResolver.query(g, arrayOf(ContactsContract.Groups._ID), wo, arrayOf(KONTOTYP), null)
@@ -147,12 +162,17 @@ object RosenwegNextcloud {
     }
 
     /** Quelle (Kontoname) fuer neue Kontakte, wenn die Nextcloud da ist; sonst null. */
-    fun standardQuelle(c: Context): String? = if (aktiv(c)) KontakteAbgleich.KONTO_NAME else null
+    fun standardQuelle(c: Context): String? = when {
+        !aktiv(c) -> null
+        privat(c) -> SMT_PRIVATE
+        else -> KontakteAbgleich.KONTO_NAME
+    }
 
     /** Beim Oeffnen: Hintergrund planen und (hoechstens alle 2 Minuten) gleich abgleichen; [fertig] im UI-Thread. */
     fun abgleichen(a: Activity, sofort: Boolean = false, fertig: (Boolean) -> Unit = {}) {
         if (!berechtigt(a)) return
-        DavPlaner.einrichten(a, PLAN)
+        if (privat(a)) beobachten(a)
+        DavPlaner.einrichten(a, plan(a))
         // noch kein Nextcloud-Konto im Adressbuch (gleich nach der Anmeldung): immer sofort
         if (!sofort && aktiv(a) && System.currentTimeMillis() - zuletzt < ABSTAND_MS) return
         zuletzt = System.currentTimeMillis()
@@ -171,12 +191,13 @@ object RosenwegNextcloud {
     /** Anmeldung am geteilten Telefon u.ae.: im Hintergrund gleich abgleichen. */
     fun anstossen(c: Context) {
         if (!berechtigt(c)) return
-        DavPlaner.einrichten(c, PLAN)
-        DavPlaner.sofort(c, PLAN)
+        DavPlaner.einrichten(c, plan(c))
+        DavPlaner.sofort(c, plan(c))
     }
 
     /** Blockierend (Hintergrund). true = etwas geaendert. */
     fun abgleichenJetzt(c: Context, konto: Konto?): Boolean {
+        if (privat(c)) return abgleichenPrivat(c, konto)
         if (konto == null) {
             val da = aktiv(c)
             if (da) {
@@ -196,16 +217,132 @@ object RosenwegNextcloud {
 
     fun wiederherstellen(c: Context, e: ch.rosenweg4303.cloud.dav.AbgleichProtokoll.Eintrag): Boolean {
         val konto = KontoSpeicher(c).laden() ?: return false
+        if (privat(c)) {
+            val href = e.href ?: return false
+            val daten = e.daten ?: return false
+            return DavArbeit.exklusiv(PLAN.name) {
+                schreibtSelbst {
+                    privatAbgleich(c, konto).wiederherstellen(href, daten).also { if (it) AbgleichProtokoll(c, NextcloudDav.Art.ADRESSEN).entfernen(e.id) }
+                }
+            }
+        }
         return DavArbeit.exklusiv(PLAN.name) { KontakteAbgleich(c, konto, APP, KONTOTYP).wiederherstellen(e) }
+    }
+
+    // ─── private Handys: Kontakte nur in der App (Stefan 12.12.2026) ─────────
+
+    @Volatile private var selbst = false
+    @Volatile private var beobachtet = false
+    private val haupt by lazy { Handler(Looper.getMainLooper()) }
+
+    /** Eigene Schreibvorgaenge des Abgleichs loesen keinen Ausloeser aus. */
+    private fun <T> schreibtSelbst(block: () -> T): T {
+        selbst = true
+        try {
+            return block()
+        } finally {
+            selbst = false
+        }
+    }
+
+    /**
+     * Aenderungen in der App (neu, bearbeitet, geloescht, Favorit, Gruppe) an den Abgleich melden:
+     * Room meldet jede Aenderung an contacts/groups; wir geben sie als notifyChange auf [LOKAL_URI]
+     * weiter, darauf wartet der Ausloeser von [PLAN_PRIVAT] (WorkManager prueft erst lokal, ob es
+     * etwas hochzuladen gibt). Einmal je Prozess.
+     */
+    fun beobachten(c: Context) {
+        if (beobachtet) return
+        beobachtet = true
+        val app = c.applicationContext
+        val melden = Runnable { app.contentResolver.notifyChange(LOKAL_URI, null) }
+        ContactsDatabase.getInstance(app).invalidationTracker.addObserver(object : InvalidationTracker.Observer(arrayOf("contacts", "groups")) {
+            override fun onInvalidated(tables: Set<String>) {
+                if (selbst) return
+                haupt.removeCallbacks(melden)
+                haupt.postDelayed(melden, 3000)
+            }
+        })
+    }
+
+    /**
+     * Privat: Waehltastatur von Rosenweg Telefon (mit Nummer), falls installiert; sonst null (dann wie
+     * bisher die Telefon-App des Handys per DIAL, ohne Rechte). Geteilt: null (Rosenweg Telefon ist dort
+     * ohnehin die Standard-Telefon-App).
+     */
+    fun rosenwegTelefon(c: Context, nummer: String?): Intent? {
+        if (!privat(c)) return null
+        val i = Intent(Intent.ACTION_DIAL).setClassName(TELEFON_APP, "org.fossify.phone.activities.DialpadActivity")
+        nummer?.let { i.data = Uri.fromParts("tel", it, null) }
+        return i.takeIf { c.packageManager.resolveActivity(it, 0) != null }
+    }
+
+    /** Rechte aufs Android-Adressbuch braucht die App privat nicht mehr: zurueckgeben (ab Android 13). */
+    private fun rechteZurueckgeben(c: Context) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+        val rechte = listOf(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.WRITE_CONTACTS,
+            android.Manifest.permission.GET_ACCOUNTS, android.Manifest.permission.CALL_PHONE)
+            .filter { c.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (rechte.isNotEmpty()) c.revokeSelfPermissionsOnKill(rechte)
+    }
+
+    private fun privatAbgleich(c: Context, konto: Konto) =
+        SpeicherKontakteAbgleich(NextcloudDav(konto, APP), LokalerSpeicher(c)) { typ, titel, text, href, daten ->
+            AbgleichProtokoll(c, NextcloudDav.Art.ADRESSEN).eintragen(typ, titel, text, href, daten)
+        }
+
+    /**
+     * Privates Handy. Beim ersten Mal Umzug aus dem Android-Adressbuch: was dort noch nicht hochgeladen
+     * war, geht zuerst in die Nextcloud (mit dem alten Abgleich, solange die App die Rechte hat), dann
+     * verschwindet das Konto "Rosenweg-Nextcloud" samt Kontakten aus Android. Danach gleicht die App
+     * nur noch ihre eigene Ablage ab.
+     */
+    private fun abgleichenPrivat(c: Context, konto: Konto?): Boolean {
+        val altesKonto = AccountManager.get(c).getAccountsByType(KONTOTYP).isNotEmpty()
+        if (altesKonto) {
+            if (konto != null && c.hasPermission(PERMISSION_READ_CONTACTS) && c.hasPermission(PERMISSION_WRITE_CONTACTS)) {
+                try {
+                    KontakteAbgleich(c, konto, APP, KONTOTYP).abgleichen()
+                } catch (e: Exception) {
+                    // ohne Netz o.ae.: beim naechsten Mal (das Konto bleibt bis dahin)
+                    Log.w(TAG, "Umzug: letzter Abgleich im Adressbuch fehlgeschlagen, spaeter nochmals: ${e.javaClass.simpleName}")
+                    return false
+                }
+            }
+            KontakteAbgleich.entfernen(c, KONTOTYP)
+            // Ausloeser mit den neuen Inhalten einrichten (der alte wartete aufs Android-Adressbuch)
+            DavPlaner.abschalten(c, PLAN)
+            if (konto != null) DavPlaner.einrichten(c, PLAN_PRIVAT)
+            Log.i(TAG, "Umzug: Konto $KONTOTYP aus dem Android-Adressbuch entfernt")
+        }
+        rechteZurueckgeben(c)
+        if (konto == null) {
+            val da = LokalerSpeicher(c).eintraege().isNotEmpty()
+            if (da) {
+                schreibtSelbst { LokalerSpeicher.leeren(c) }
+                DavPlaner.abschalten(c, PLAN_PRIVAT)
+            }
+            return da || altesKonto
+        }
+        val e = schreibtSelbst {
+            val s = LokalerSpeicher(c)
+            privatAbgleich(c, konto).abgleichen().also { s.gruppenAufraeumen() }
+        }
+        quellenFestlegen(c)
+        if (c.config.lastUsedContactSource != SMT_PRIVATE) c.config.lastUsedContactSource = SMT_PRIVATE
+        return altesKonto || e.hoch + e.herunter + e.geloescht > 0
     }
 }
 
 /** Hintergrund-Abgleich (WorkManager, siehe commons DavArbeit). */
 class KontakteArbeit(c: Context, p: WorkerParameters) : DavArbeit(c, p) {
-    override val plan get() = RosenwegNextcloud.PLAN
-    override fun berechtigt() = applicationContext.hasPermission(PERMISSION_READ_CONTACTS) &&
-        applicationContext.hasPermission(PERMISSION_WRITE_CONTACTS)
-    override fun lokalGeaendert() = KontakteAbgleich.lokalGeaendert(applicationContext, RosenwegNextcloud.KONTOTYP)
+    override val plan get() = RosenwegNextcloud.plan(applicationContext)
+    override fun berechtigt() = RosenwegNextcloud.berechtigt(applicationContext)
+    override fun lokalGeaendert() = if (RosenwegNextcloud.privat(applicationContext)) {
+        LokalerSpeicher.lokalGeaendert(applicationContext)
+    } else {
+        KontakteAbgleich.lokalGeaendert(applicationContext, RosenwegNextcloud.KONTOTYP)
+    }
     override fun abgleichen(konto: Konto) = RosenwegNextcloud.abgleichenJetzt(applicationContext, konto)
     // Im Hintergrund nie lokal loeschen: "kein Konto" kann auch heissen, dass Rosenweg Geraet gerade
     // nicht antwortet. Aufgeraeumt wird beim naechsten Oeffnen der App.

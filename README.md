@@ -93,6 +93,23 @@ Auf den geteilten Telefonen (mit Rosenweg Gerät, Anmeldung per Karte am Sperrbi
 
 Voraussetzung: die Rosenweg-Signatur. Rosenweg Gerät beantwortet Anfragen nur von Apps mit seiner Signatur (`ch.rosenweg4303.permission.ANLAGE`).
 
+## Eigenes Handy: Kontakte nur in der App
+
+Entscheid Stefan 12.12.2026: Auf dem eigenen Handy (ohne Rosenweg Gerät) verbindet sich Rosenweg Kontakte nicht mit dem Telefon.
+
+| Thema | Geteiltes Telefon | Eigenes Handy |
+|---|---|---|
+| Wo die Nextcloud-Kontakte liegen | Android-Adressbuch, Konto „Rosenweg-Nextcloud“ | nur in der App (Fossifys eigene Datenbank, Quelle „Telefonspeicher, für andere Apps unsichtbar“); **nicht** im Android-Adressbuch |
+| Wer sie sieht | alle Apps mit Kontaktrecht | nur Rosenweg-Apps über den Provider der App (Recht `ch.rosenweg4303.permission.KONTAKTE`, nur Rosenweg-Signatur): Rosenweg Telefon, später auch weitere |
+| Rechte der App | Kontakte lesen/schreiben, Konten | keine. Rechte aus früheren Versionen gibt die App ab Android 13 selbst zurück |
+| Abgleich | `KontakteAbgleich` (cloud) | `SpeicherKontakteAbgleich` (cloud ab 0.16.0) mit `rosenweg/LokalerSpeicher.kt`: Abgleich-Stand in eigenen Tabellen derselben Datenbank, Änderungen per Prüfsumme erkannt |
+| Anrufen | Standard-Telefon-App (Rosenweg Telefon) | Wähltastatur von Rosenweg Telefon (sonst die Telefon-App des Handys per „Wählen“, ohne Recht) |
+| Sicherung | – | keine Android-/Google-Sicherung (`allowBackup=false`) |
+
+**Umzug beim Update:** Beim ersten Abgleich mit der neuen Fassung lädt die App noch nicht Hochgeladenes aus dem Android-Adressbuch in die Nextcloud (solange sie die Rechte hat), entfernt dann das Konto „Rosenweg-Nextcloud“ samt Kontakten aus Android und holt alles neu in die eigene Ablage. Auf dem Server ändert sich nichts. Kontakte, die früher im „Telefonspeicher“ der App lagen, gehen dabei in die Nextcloud (Standardbuch).
+
+Nicht abgeglichen werden Felder, die Fossify nicht führt (Abteilung, Messenger-Adressen u. a.): sie bleiben auf dem Server unverändert erhalten.
+
 ## Installation und Updates
 
 | Wo | Wie |
