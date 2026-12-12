@@ -726,7 +726,7 @@ class ViewContactActivity : ContactActivity() {
             binding.contactRingtone.setOnClickListener {
                 val ringtonePickerIntent = getRingtonePickerIntent()
                 try {
-                    startActivityForResult(ringtonePickerIntent, INTENT_SELECT_RINGTONE)
+                    launchForResult(ringtonePickerIntent, INTENT_SELECT_RINGTONE)
                 } catch (e: Exception) {
                     val currentRingtone = contact!!.ringtone ?: getDefaultAlarmSound(RingtoneManager.TYPE_RINGTONE).uri
                     SelectAlarmSoundDialog(this@ViewContactActivity,

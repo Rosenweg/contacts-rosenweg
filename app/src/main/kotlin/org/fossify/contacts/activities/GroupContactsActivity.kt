@@ -82,8 +82,8 @@ class GroupContactsActivity : SimpleActivity(), RemoveFromGroupListener, Refresh
         }
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
-        super.onActivityResult(requestCode, resultCode, resultData)
+    override fun onActivityResultReceived(requestCode: Int, resultCode: Int, resultData: Intent?) {
+        super.onActivityResultReceived(requestCode, resultCode, resultData)
         if (requestCode == INTENT_SELECT_RINGTONE && resultCode == Activity.RESULT_OK && resultData != null) {
             val extras = resultData.extras
             if (extras?.containsKey(RingtoneManager.EXTRA_RINGTONE_PICKED_URI) == true) {
@@ -139,7 +139,7 @@ class GroupContactsActivity : SimpleActivity(), RemoveFromGroupListener, Refresh
     private fun assignRingtoneToGroup() {
         val ringtonePickerIntent = getRingtonePickerIntent()
         try {
-            startActivityForResult(ringtonePickerIntent, INTENT_SELECT_RINGTONE)
+            launchForResult(ringtonePickerIntent, INTENT_SELECT_RINGTONE)
         } catch (e: Exception) {
             toast(e.toString())
         }

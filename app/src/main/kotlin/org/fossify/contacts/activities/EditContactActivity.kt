@@ -201,8 +201,8 @@ class EditContactActivity : ContactActivity() {
         }
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
-        super.onActivityResult(requestCode, resultCode, resultData)
+    override fun onActivityResultReceived(requestCode: Int, resultCode: Int, resultData: Intent?) {
+        super.onActivityResultReceived(requestCode, resultCode, resultData)
         if (resultCode == RESULT_OK) {
             when (requestCode) {
                 INTENT_TAKE_PHOTO, INTENT_CHOOSE_PHOTO -> startCropPhotoIntent(lastPhotoIntentUri, resultData?.data)
@@ -505,7 +505,7 @@ class EditContactActivity : ContactActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
 
             try {
-                startActivityForResult(this, INTENT_CROP_PHOTO)
+                launchForResult(this, INTENT_CROP_PHOTO)
             } catch (e: ActivityNotFoundException) {
                 toast(org.fossify.commons.R.string.no_app_found)
             } catch (e: Exception) {
@@ -772,7 +772,7 @@ class EditContactActivity : ContactActivity() {
             hideKeyboard()
             val ringtonePickerIntent = getRingtonePickerIntent()
             try {
-                startActivityForResult(ringtonePickerIntent, INTENT_SELECT_RINGTONE)
+                launchForResult(ringtonePickerIntent, INTENT_SELECT_RINGTONE)
             } catch (e: Exception) {
                 val currentRingtone = contact!!.ringtone ?: getDefaultAlarmSound(RingtoneManager.TYPE_RINGTONE).uri
                 SelectAlarmSoundDialog(this, currentRingtone, AudioManager.STREAM_RING, PICK_RINGTONE_INTENT_ID, RingtoneManager.TYPE_RINGTONE, true,
@@ -1686,7 +1686,7 @@ class EditContactActivity : ContactActivity() {
             putExtra(MediaStore.EXTRA_OUTPUT, uri)
 
             try {
-                startActivityForResult(this, INTENT_TAKE_PHOTO)
+                launchForResult(this, INTENT_TAKE_PHOTO)
             } catch (e: ActivityNotFoundException) {
                 toast(org.fossify.commons.R.string.no_app_found)
             } catch (e: Exception) {
@@ -1706,7 +1706,7 @@ class EditContactActivity : ContactActivity() {
             putExtra(MediaStore.EXTRA_OUTPUT, uri)
 
             try {
-                startActivityForResult(this, INTENT_CHOOSE_PHOTO)
+                launchForResult(this, INTENT_CHOOSE_PHOTO)
             } catch (e: ActivityNotFoundException) {
                 toast(org.fossify.commons.R.string.no_app_found)
             } catch (e: Exception) {

@@ -121,8 +121,8 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
         binding.insertEditMenu.updateColors()
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
-        super.onActivityResult(requestCode, resultCode, resultData)
+    override fun onActivityResultReceived(requestCode: Int, resultCode: Int, resultData: Intent?) {
+        super.onActivityResultReceived(requestCode, resultCode, resultData)
         if (resultCode == Activity.RESULT_OK) {
             hideKeyboard()
             finish()
@@ -313,7 +313,7 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
                 }
 
                 putExtra(IS_PRIVATE, contact.isPrivate())
-                startActivityForResult(this, START_EDIT_ACTIVITY)
+                launchForResult(this, START_EDIT_ACTIVITY)
             }
         }
     }
@@ -351,7 +351,7 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
             }
 
             try {
-                startActivityForResult(this, START_INSERT_ACTIVITY)
+                launchForResult(this, START_INSERT_ACTIVITY)
             } catch (e: ActivityNotFoundException) {
                 toast(org.fossify.commons.R.string.no_app_found)
             } catch (e: Exception) {
