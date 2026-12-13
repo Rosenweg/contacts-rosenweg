@@ -337,7 +337,7 @@ class SettingsActivity : SimpleActivity() {
                 type = "text/x-vcard"
 
                 try {
-                    startActivityForResult(this, PICK_IMPORT_SOURCE_INTENT)
+                    launchForResult(this, PICK_IMPORT_SOURCE_INTENT)
                 } catch (e: ActivityNotFoundException) {
                     toast(org.fossify.commons.R.string.system_service_disabled, Toast.LENGTH_LONG)
                 } catch (e: Exception) {
@@ -370,7 +370,7 @@ class SettingsActivity : SimpleActivity() {
                     addCategory(Intent.CATEGORY_OPENABLE)
 
                     try {
-                        startActivityForResult(this, PICK_EXPORT_FILE_INTENT)
+                        launchForResult(this, PICK_EXPORT_FILE_INTENT)
                     } catch (e: ActivityNotFoundException) {
                         toast(org.fossify.commons.R.string.no_app_found, Toast.LENGTH_LONG)
                     } catch (e: Exception) {
@@ -414,8 +414,8 @@ class SettingsActivity : SimpleActivity() {
         }
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, resultData: Intent?) {
-        super.onActivityResult(requestCode, resultCode, resultData)
+    override fun onActivityResultReceived(requestCode: Int, resultCode: Int, resultData: Intent?) {
+        super.onActivityResultReceived(requestCode, resultCode, resultData)
         if (requestCode == PICK_IMPORT_SOURCE_INTENT && resultCode == Activity.RESULT_OK && resultData?.data != null) {
             tryImportContactsFromFile(resultData.data!!) {}
         } else if (requestCode == PICK_EXPORT_FILE_INTENT && resultCode == Activity.RESULT_OK && resultData?.data != null) {
