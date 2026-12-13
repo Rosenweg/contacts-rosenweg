@@ -54,7 +54,10 @@ class MyContactsContentProvider : ContentProvider() {
             val favoritesOnly = selectionArgs?.getOrNull(0)?.equals("1") ?: false
             val withPhoneNumbersOnly = selectionArgs?.getOrNull(1)?.equals("1") ?: true
 
-            val mitFoto = context!!.contactsDB.getContacts().filter { it.photo?.isNotEmpty() == true }.mapNotNull { it.id }.toHashSet()
+            val mitFoto = context!!.contactsDB.getContacts()
+                .filter { it.photo?.isNotEmpty() == true }
+                .mapNotNull { it.id }
+                .toHashSet()
             LocalContactsHelper(context!!).getPrivateSimpleContactsSync(favoritesOnly, withPhoneNumbersOnly).forEach {
                 val phoneNumbers = Gson().toJson(it.phoneNumbers)
                 val birthdays = Gson().toJson(it.birthdays)
@@ -79,7 +82,8 @@ class MyContactsContentProvider : ContentProvider() {
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
         val c = context ?: throw FileNotFoundException()
         val teile = uri.pathSegments
-        if (mode != "r" || teile.size != 2 || teile[0] != FOTO || !c.config.showPrivateContacts) throw FileNotFoundException(uri.toString())
+        val fotoPfad = teile.size == 2 && teile[0] == FOTO
+        if (mode != "r" || !fotoPfad || !c.config.showPrivateContacts) throw FileNotFoundException(uri.toString())
         val bytes = teile[1].toIntOrNull()?.let { c.contactsDB.getContactWithId(it)?.photo }?.takeIf { it.isNotEmpty() }
             ?: throw FileNotFoundException(uri.toString())
         val (lesen, schreiben) = ParcelFileDescriptor.createPipe()
@@ -87,7 +91,7 @@ class MyContactsContentProvider : ContentProvider() {
             try {
                 ParcelFileDescriptor.AutoCloseOutputStream(schreiben).use { it.write(bytes) }
             } catch (e: java.io.IOException) {
-                // Leser hat abgebrochen
+                android.util.Log.d("RosenwegKontakte", "Foto: Leser hat abgebrochen", e)
             }
         }
         return lesen

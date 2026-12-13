@@ -471,7 +471,8 @@ class MainActivity : SimpleActivity(), RefreshContactsListener {
 
     private fun launchDialpad() {
         hideKeyboard()
-        (org.fossify.contacts.rosenweg.RosenwegNextcloud.rosenwegTelefon(this, null) ?: Intent(Intent.ACTION_DIAL)).apply {
+        val waehlen = org.fossify.contacts.rosenweg.RosenwegNextcloud.rosenwegTelefon(this, null)
+        (waehlen ?: Intent(Intent.ACTION_DIAL)).apply {
             try {
                 startActivity(this)
             } catch (e: ActivityNotFoundException) {

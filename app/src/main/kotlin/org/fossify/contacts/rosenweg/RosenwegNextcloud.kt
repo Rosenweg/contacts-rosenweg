@@ -54,6 +54,8 @@ import org.fossify.contacts.extensions.config
 @Suppress("TooManyFunctions")
 object RosenwegNextcloud {
     private const val TAG = "RosenwegNextcloud"
+    /** Aenderungen in der App so lange sammeln, bevor andere Apps (Rosenweg Telefon) davon hoeren. */
+    private const val AENDERUNG_SAMMELN_MS = 3000L
     /** Kontotyp, fuer den diese App den Authenticator stellt (res/xml/rosenweg_nextcloud_konto.xml). */
     const val KONTOTYP = "ch.rosenweg4303.contacts.nextcloud"
     private const val ABSTAND_MS = 2 * 60 * 1000L
@@ -222,7 +224,9 @@ object RosenwegNextcloud {
             val daten = e.daten ?: return false
             return DavArbeit.exklusiv(PLAN.name) {
                 schreibtSelbst {
-                    privatAbgleich(c, konto).wiederherstellen(href, daten).also { if (it) AbgleichProtokoll(c, NextcloudDav.Art.ADRESSEN).entfernen(e.id) }
+                    privatAbgleich(c, konto).wiederherstellen(href, daten).also { ok ->
+                        if (ok) AbgleichProtokoll(c, NextcloudDav.Art.ADRESSEN).entfernen(e.id)
+                    }
                 }
             }
         }
@@ -256,13 +260,14 @@ object RosenwegNextcloud {
         beobachtet = true
         val app = c.applicationContext
         val melden = Runnable { app.contentResolver.notifyChange(LOKAL_URI, null) }
-        ContactsDatabase.getInstance(app).invalidationTracker.addObserver(object : InvalidationTracker.Observer(arrayOf("contacts", "groups")) {
+        val beobachter = object : InvalidationTracker.Observer(arrayOf("contacts", "groups")) {
             override fun onInvalidated(tables: Set<String>) {
                 if (selbst) return
                 haupt.removeCallbacks(melden)
-                haupt.postDelayed(melden, 3000)
+                haupt.postDelayed(melden, AENDERUNG_SAMMELN_MS)
             }
-        })
+        }
+        ContactsDatabase.getInstance(app).invalidationTracker.addObserver(beobachter)
     }
 
     /**
@@ -300,12 +305,13 @@ object RosenwegNextcloud {
     private fun abgleichenPrivat(c: Context, konto: Konto?): Boolean {
         val altesKonto = AccountManager.get(c).getAccountsByType(KONTOTYP).isNotEmpty()
         if (altesKonto) {
-            if (konto != null && c.hasPermission(PERMISSION_READ_CONTACTS) && c.hasPermission(PERMISSION_WRITE_CONTACTS)) {
+            val darf = c.hasPermission(PERMISSION_READ_CONTACTS) && c.hasPermission(PERMISSION_WRITE_CONTACTS)
+            if (konto != null && darf) {
                 try {
                     KontakteAbgleich(c, konto, APP, KONTOTYP).abgleichen()
                 } catch (e: Exception) {
                     // ohne Netz o.ae.: beim naechsten Mal (das Konto bleibt bis dahin)
-                    Log.w(TAG, "Umzug: letzter Abgleich im Adressbuch fehlgeschlagen, spaeter nochmals: ${e.javaClass.simpleName}")
+                    Log.w(TAG, "Umzug: letzter Abgleich im Adressbuch fehlgeschlagen, spaeter nochmals", e)
                     return false
                 }
             }
