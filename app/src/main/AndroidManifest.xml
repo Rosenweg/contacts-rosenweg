@@ -26,12 +26,26 @@
     <queries>
         <package android:name="org.fossify.contacts.debug" />
         <package android:name="org.fossify.contacts" />
+        <!-- Rosenweg: privat ruft die App ueber Rosenweg Telefon an -->
+        <package android:name="ch.rosenweg4303.phone" />
 
         <!-- Required for loading contact accounts -->
         <intent>
             <action android:name="android.accounts.AccountAuthenticator" />
         </intent>
     </queries>
+
+    <!--
+        Rosenweg (12.12.2026): Kontakte der App (auf privaten Handys die Nextcloud-Kontakte) lesen nur
+        Apps mit Rosenweg-Signatur (Rosenweg Telefon u.a.). Auch in Rosenweg Telefon deklariert, damit es
+        keine Rolle spielt, welche App zuerst installiert wird.
+    -->
+    <permission
+        android:name="ch.rosenweg4303.permission.KONTAKTE"
+        android:description="@string/rosenweg_kontakte_recht_text"
+        android:label="@string/rosenweg_kontakte_recht"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="ch.rosenweg4303.permission.KONTAKTE" />
 
     <!-- Rosenweg: Einstellungen pro Person ueber die Geraete-App (AnlageProvider) -->
     <uses-permission android:name="ch.rosenweg4303.permission.ANLAGE" />
@@ -41,7 +55,7 @@
 
     <application
         android:name="org.fossify.commons.FossifyApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:appCategory="social"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_launcher_name"
@@ -269,7 +283,8 @@
         <provider
             android:name=".contentproviders.MyContactsContentProvider"
             android:authorities="ch.rosenweg4303.commons.contactsprovider"
-            android:exported="true" />
+            android:exported="true"
+            android:permission="ch.rosenweg4303.permission.KONTAKTE" />
 
         <activity-alias
             android:name=".activities.SplashActivity.Red"

@@ -63,7 +63,8 @@ class ViewContactActivity : ContactActivity() {
     override fun onResume() {
         super.onResume()
         isViewIntent = intent.action == ContactsContract.QuickContact.ACTION_QUICK_CONTACT || intent.action == Intent.ACTION_VIEW
-        if (isViewIntent) {
+        // Rosenweg (12.12.2026): privat nur Kontakte der App (Aufruf aus Rosenweg Telefon mit CONTACT_ID/IS_PRIVATE)
+        if (isViewIntent && !org.fossify.contacts.rosenweg.RosenwegNextcloud.privat(this)) {
             handlePermission(PERMISSION_READ_CONTACTS) {
                 if (it) {
                     ensureBackgroundThread {

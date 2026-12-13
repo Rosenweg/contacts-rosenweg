@@ -69,6 +69,11 @@ class InsertOrEditContactActivity : SimpleActivity(), RefreshContactsListener {
 
         setupTabs()
 
+        // Rosenweg (12.12.2026): privates Handy - nur die Kontakte der App, keine Rechte aufs Adressbuch
+        if (org.fossify.contacts.rosenweg.RosenwegNextcloud.privat(this)) {
+            initFragments()
+            return
+        }
         // we do not really care about the permission request result. Even if it was denied, load private contacts
         handlePermission(PERMISSION_READ_CONTACTS) {
             if (it) {

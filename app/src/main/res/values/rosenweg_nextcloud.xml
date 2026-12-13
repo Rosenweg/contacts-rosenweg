@@ -2,4 +2,6 @@
 <resources>
     <string name="rw_nextcloud">Rosenweg-Nextcloud</string>
     <string name="rw_protokoll">Abgleich-Protokoll</string>
+    <string name="rosenweg_kontakte_recht">Rosenweg-Kontakte lesen</string>
+    <string name="rosenweg_kontakte_recht_text">Kontakte aus Rosenweg Kontakte lesen (nur Rosenweg-Apps).</string>
 </resources>

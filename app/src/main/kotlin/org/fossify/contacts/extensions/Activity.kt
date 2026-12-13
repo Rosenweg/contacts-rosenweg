@@ -37,6 +37,11 @@ import org.fossify.contacts.helpers.DEFAULT_FILE_NAME
 import org.fossify.contacts.helpers.VcfExporter
 
 fun SimpleActivity.startCallIntent(recipient: String) {
+    // Rosenweg (12.12.2026): privates Handy - anrufen in Rosenweg Telefon, nicht in der Telefon-App des Handys
+    org.fossify.contacts.rosenweg.RosenwegNextcloud.rosenwegTelefon(this, recipient)?.let {
+        launchActivityIntent(it)
+        return
+    }
     handlePermission(PERMISSION_CALL_PHONE) {
         val action = if (it) Intent.ACTION_CALL else Intent.ACTION_DIAL
         Intent(action).apply {
