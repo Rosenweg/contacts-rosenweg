@@ -28,7 +28,11 @@ base {
 }
 
 android {
-    compileSdk = project.libs.versions.app.build.compileSDKVersion.get().toInt()
+    compileSdk {
+        version = release(project.libs.versions.app.build.compileSDKVersion.get().toInt()) {
+            minorApiLevel = project.libs.versions.app.build.compileSDKMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = project.property("APP_ID").toString()
