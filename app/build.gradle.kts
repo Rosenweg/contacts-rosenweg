@@ -1,6 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-import org.jetbrains.kotlin.konan.properties.Properties
+import java.util.Properties
 import java.io.FileInputStream
 
 plugins {
@@ -28,7 +28,11 @@ base {
 }
 
 android {
-    compileSdk = project.libs.versions.app.build.compileSDKVersion.get().toInt()
+    compileSdk {
+        version = release(project.libs.versions.app.build.compileSDKVersion.get().toInt()) {
+            minorApiLevel = project.libs.versions.app.build.compileSDKMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = project.property("APP_ID").toString()
@@ -153,7 +157,7 @@ dependencies {
     // Rosenweg Updater (ohne Geraet: alle Rosenweg-Apps aus dem Katalog der Anlage aktuell halten)
     "fossImplementation"("ch.rosenweg4303:updater:0.1.10") // nur foss, siehe oben
     // Rosenweg-Nextcloud: Zugang (KontoSpeicher, Anmeldeschirm) und CardDAV-Abgleich (dav/KontakteAbgleich)
-    implementation("ch.rosenweg4303:cloud:0.15.3")
+    implementation("ch.rosenweg4303:cloud:0.16.0")
     // Hintergrund-Abgleich (KontakteArbeit, commons DavArbeit)
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation(libs.fossify.commons)

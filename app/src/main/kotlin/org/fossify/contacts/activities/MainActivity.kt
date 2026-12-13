@@ -73,6 +73,12 @@ class MainActivity : SimpleActivity(), RefreshContactsListener {
     private var rosenwegStartOffen = false
 
     private fun checkContactPermissions() {
+        // Rosenweg (12.12.2026): privates Handy - Kontakte liegen nur in der App, keine Rechte aufs Adressbuch
+        if (org.fossify.contacts.rosenweg.RosenwegNextcloud.privat(this)) {
+            werePermissionsHandled = true
+            initFragments()
+            return
+        }
         handlePermission(PERMISSION_READ_CONTACTS) {
             werePermissionsHandled = true
             if (it) {
@@ -465,7 +471,8 @@ class MainActivity : SimpleActivity(), RefreshContactsListener {
 
     private fun launchDialpad() {
         hideKeyboard()
-        Intent(Intent.ACTION_DIAL).apply {
+        val waehlen = org.fossify.contacts.rosenweg.RosenwegNextcloud.rosenwegTelefon(this, null)
+        (waehlen ?: Intent(Intent.ACTION_DIAL)).apply {
             try {
                 startActivity(this)
             } catch (e: ActivityNotFoundException) {

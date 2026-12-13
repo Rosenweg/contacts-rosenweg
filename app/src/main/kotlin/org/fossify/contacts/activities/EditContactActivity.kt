@@ -178,7 +178,8 @@ class EditContactActivity : ContactActivity() {
         val action = intent.action
         isThirdPartyIntent = action == Intent.ACTION_EDIT || action == Intent.ACTION_INSERT || action == ADD_NEW_CONTACT_NUMBER
         val isFromSimpleContacts = intent.getBooleanExtra(IS_FROM_SIMPLE_CONTACTS, false)
-        if (isThirdPartyIntent && !isFromSimpleContacts) {
+        // Rosenweg (12.12.2026): privat speichert die App nur in ihre eigene Ablage, ohne Adressbuch-Rechte
+        if (isThirdPartyIntent && !isFromSimpleContacts && !org.fossify.contacts.rosenweg.RosenwegNextcloud.privat(this)) {
             handlePermission(PERMISSION_READ_CONTACTS) {
                 if (it) {
                     handlePermission(PERMISSION_WRITE_CONTACTS) {
