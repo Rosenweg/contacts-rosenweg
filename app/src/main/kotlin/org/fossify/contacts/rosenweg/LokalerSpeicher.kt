@@ -97,6 +97,17 @@ class LokalerSpeicher(c: Context) : KontakteSpeicher {
             })
         }
 
+        /** vCard-UID je Kontakt-Id (nur Kontakte, die schon einmal abgeglichen wurden). Fuer den Provider. */
+        fun uids(c: Context): Map<Long, String> {
+            val sql = ContactsDatabase.getInstance(c).openHelper.writableDatabase
+            tabellen(sql)
+            return sql.query("SELECT id, uid FROM $T_ABGLEICH WHERE uid != ''").use { cur ->
+                val m = HashMap<Long, String>()
+                while (cur.moveToNext()) m[cur.getLong(0)] = cur.getString(1)
+                m
+            }
+        }
+
         /** Gibt es lokal etwas hochzuladen? (ohne Netz; fuer den Ausloeser nach Aenderungen) */
         fun lokalGeaendert(c: Context): Boolean = LokalerSpeicher(c).let { s ->
             s.geloeschte().isNotEmpty() || s.eintraege().any { it.geaendert || it.href == null }

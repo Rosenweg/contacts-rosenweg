@@ -2,9 +2,11 @@ package org.fossify.contacts.contentproviders
 
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import com.google.gson.Gson
 import org.fossify.commons.extensions.contactsDB
@@ -12,6 +14,7 @@ import org.fossify.commons.helpers.LocalContactsHelper
 import org.fossify.commons.helpers.MyContactsContentProvider
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.contacts.extensions.config
+import org.fossify.contacts.rosenweg.LokalerSpeicher
 import org.fossify.contacts.rosenweg.RosenwegNextcloud
 import java.io.FileNotFoundException
 
@@ -20,12 +23,22 @@ import java.io.FileNotFoundException
  * privaten Handys liegen hier die Nextcloud-Kontakte; lesen duerfen nur Apps mit Rosenweg-Signatur
  * (Manifest: ch.rosenweg4303.permission.KONTAKTE). Fotos gibt es unter photo/<id>, weil die Bilder in
  * der Datenbank der App liegen und andere Apps sie sonst nicht laden koennten.
+ *
+ * Rosenweg Telefon (Plan telefon-app-ueberarbeitung, Welle 4): Spalten [UID] (vCard-UID aus dem
+ * Nextcloud-Abgleich, leer bei noch nicht hochgeladenen Kontakten) und [FAVORIT] (0/1) sowie
+ * call("favorit_setzen", rawId, {"favorit": Boolean}) -> {"ok": true}: setzt den Stern wie die App
+ * selbst; der Abgleich laedt ihn als X-ROSENWEG-FAVORIT in die Nextcloud.
  */
 class MyContactsContentProvider : ContentProvider() {
     private companion object {
         const val AUTHORITY = "ch.rosenweg4303.commons.contactsprovider"
         const val FOTO = "photo"
         const val STATUS = "status"
+        const val KONTAKTE_RECHT = "ch.rosenweg4303.permission.KONTAKTE"
+        const val FAVORIT_SETZEN = "favorit_setzen"
+        const val EXTRA_FAVORIT = "favorit"
+        const val UID = "uid"
+        const val FAVORIT = "favorit"
     }
 
     override fun insert(uri: Uri, contentValues: ContentValues?) = null
@@ -47,17 +60,27 @@ class MyContactsContentProvider : ContentProvider() {
                     MyContactsContentProvider.COL_PHOTO_URI,
                     MyContactsContentProvider.COL_PHONE_NUMBERS,
                     MyContactsContentProvider.COL_BIRTHDAYS,
-                    MyContactsContentProvider.COL_ANNIVERSARIES
+                    MyContactsContentProvider.COL_ANNIVERSARIES,
+                    UID,
+                    FAVORIT,
                 )
             )
 
             val favoritesOnly = selectionArgs?.getOrNull(0)?.equals("1") ?: false
             val withPhoneNumbersOnly = selectionArgs?.getOrNull(1)?.equals("1") ?: true
 
-            val mitFoto = context!!.contactsDB.getContacts()
+            val alle = context!!.contactsDB.getContacts()
+            val mitFoto = alle
                 .filter { it.photo?.isNotEmpty() == true }
                 .mapNotNull { it.id }
                 .toHashSet()
+            val favoriten = alle.filter { it.starred == 1 }.mapNotNull { it.id }.toHashSet()
+            val uids = try {
+                LokalerSpeicher.uids(context!!)
+            } catch (e: android.database.SQLException) {
+                android.util.Log.w("RosenwegKontakte", "UIDs nicht lesbar", e)
+                emptyMap()
+            }
             LocalContactsHelper(context!!).getPrivateSimpleContactsSync(favoritesOnly, withPhoneNumbersOnly).forEach {
                 val phoneNumbers = Gson().toJson(it.phoneNumbers)
                 val birthdays = Gson().toJson(it.birthdays)
@@ -72,6 +95,8 @@ class MyContactsContentProvider : ContentProvider() {
                     .add(MyContactsContentProvider.COL_PHONE_NUMBERS, phoneNumbers)
                     .add(MyContactsContentProvider.COL_BIRTHDAYS, birthdays)
                     .add(MyContactsContentProvider.COL_ANNIVERSARIES, anniversaries)
+                    .add(UID, uids[it.rawId.toLong()].orEmpty())
+                    .add(FAVORIT, if (it.rawId in favoriten) 1 else 0)
             }
 
             return matrixCursor
@@ -95,6 +120,37 @@ class MyContactsContentProvider : ContentProvider() {
             }
         }
         return lesen
+    }
+
+    /**
+     * favorit_setzen(arg = rawId, extras {"favorit": Boolean}): Stern setzen/entfernen wie in der App
+     * (LocalContactsHelper.toggleFavorites, Datenbank der App) und den Nextcloud-Abgleich anstossen.
+     * call() prueft die Manifest-Berechtigung des Providers NICHT selbst - darum hier.
+     */
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        val c = context ?: return null
+        if (method != FAVORIT_SETZEN) return super.call(method, arg, extras)
+        if (c.checkCallingPermission(KONTAKTE_RECHT) != PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("$KONTAKTE_RECHT fehlt")
+        }
+        val id = arg?.toIntOrNull()
+        if (id == null || extras == null || !extras.containsKey(EXTRA_FAVORIT)) return fehler("falsche_anfrage")
+        if (!c.config.showPrivateContacts) return fehler("keine_kontakte")
+        val kontakt = c.contactsDB.getContactWithId(id) ?: return fehler("unbekannt")
+        val favorit = extras.getBoolean(EXTRA_FAVORIT)
+        if ((kontakt.starred == 1) != favorit) {
+            LocalContactsHelper(c).toggleFavorites(arrayOf(id), favorit)
+            // Die App laeuft vielleicht gar nicht (kein Beobachter der Datenbank): Abgleich selbst anstossen.
+            // Nur privat: dort liegen die Nextcloud-Kontakte in der App (geteilt: Android-Adressbuch)
+            if (RosenwegNextcloud.privat(c)) RosenwegNextcloud.anstossen(c)
+            c.contentResolver.notifyChange(RosenwegNextcloud.LOKAL_URI, null)
+        }
+        return Bundle().apply { putBoolean("ok", true) }
+    }
+
+    private fun fehler(grund: String) = Bundle().apply {
+        putBoolean("ok", false)
+        putString("grund", grund)
     }
 
     override fun onCreate() = true

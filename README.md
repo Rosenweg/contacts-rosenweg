@@ -108,6 +108,13 @@ Entscheid Stefan 12.12.2026: Auf dem eigenen Handy (ohne Rosenweg Gerät) verbin
 
 **Umzug beim Update:** Beim ersten Abgleich mit der neuen Fassung lädt die App noch nicht Hochgeladenes aus dem Android-Adressbuch in die Nextcloud (solange sie die Rechte hat), entfernt dann das Konto „Rosenweg-Nextcloud“ samt Kontakten aus Android und holt alles neu in die eigene Ablage. Auf dem Server ändert sich nichts. Kontakte, die früher im „Telefonspeicher“ der App lagen, gehen dabei in die Nextcloud (Standardbuch).
 
+**Provider für Rosenweg Telefon** (`content://ch.rosenweg4303.commons.contactsprovider`, Recht `ch.rosenweg4303.permission.KONTAKTE`, ab 1.10.4):
+
+| Aufruf | Ergebnis |
+|---|---|
+| `query(.../contacts)` | Spalten wie Fossify (`raw_id`, `contact_id`, `name`, `photo_uri`, `phone_numbers`, `birthdays`, `anniversaries`) und neu `uid` (vCard-UID aus dem Nextcloud-Abgleich, leer, solange der Kontakt noch nicht oben ist) und `favorit` (0/1) |
+| `call("favorit_setzen", "<raw_id>", Bundle{"favorit": true/false})` | setzt den Stern wie die App selbst und stösst den Abgleich an (vCard `X-ROSENWEG-FAVORIT`); Antwort `{"ok": true}` oder `{"ok": false, "grund": "unbekannt" \| "keine_kontakte" \| "falsche_anfrage"}`; ohne Recht `SecurityException` (call() prüft das Manifest-Recht nicht selbst, der Provider tut es) |
+
 Nicht abgeglichen werden Felder, die Fossify nicht führt (Abteilung, Messenger-Adressen u. a.): sie bleiben auf dem Server unverändert erhalten.
 
 ## Installation und Updates
