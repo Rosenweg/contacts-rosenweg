@@ -157,7 +157,7 @@ dependencies {
     // Rosenweg Updater (ohne Geraet: alle Rosenweg-Apps aus dem Katalog der Anlage aktuell halten)
     "fossImplementation"("ch.rosenweg4303:updater:0.2.1") // nur foss, siehe oben
     // Rosenweg-Nextcloud: Zugang (KontoSpeicher, Anmeldeschirm) und CardDAV-Abgleich (dav/KontakteAbgleich)
-    implementation("ch.rosenweg4303:cloud:0.18.2")
+    implementation("ch.rosenweg4303:cloud:0.19.0")
     // Hintergrund-Abgleich (KontakteArbeit, commons DavArbeit)
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation(libs.fossify.commons)
