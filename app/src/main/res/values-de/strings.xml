@@ -13,7 +13,7 @@
     <string name="send_sms_to_group">SMS an Gruppe senden</string>
     <string name="send_email_to_group">E-Mail an Gruppe senden</string>
     <string name="fields_empty">Mindestens 1 Feld muss ausgefüllt werden</string>
-    <string name="must_be_at_edit">Du musst dich im Bearbeitungsmodus befinden, um einen Kontakt zu bearbeiten</string>
+    <string name="must_be_at_edit">Sie müssen sich im Bearbeitungsmodus befinden, um einen Kontakt zu bearbeiten</string>
     <string name="no_contacts_with_emails">Keine Kontakte mit E-Mail-Adressen gefunden</string>
     <string name="no_contacts_with_phone_numbers">Keine Kontakte mit Telefonnummern gefunden</string>
     <string name="new_contact">Neuer Kontakt</string>
@@ -38,7 +38,7 @@
     <string name="show_only_contacts_with_numbers">Nur Kontakte mit Telefonnummern anzeigen</string>
     <string name="show_private_contacts">Private Kontakte in Fossify Phone, Messages und Calendar anzeigen</string>
     <string name="merge_duplicate_contacts">Duplizierte Kontakte zusammenführen</string>
-    <string name="no_favorites">Anscheinend hast du bisher noch keine Kontakte zu den Favoriten hinzugefügt.</string>
+    <string name="no_favorites">Anscheinend haben Sie bisher noch keine Kontakte zu den Favoriten hinzugefügt.</string>
     <string name="toggle_favorite">Favorit umschalten</string>
     <string name="search_contacts">Kontakte durchsuchen</string>
     <string name="search_favorites">Favoriten durchsuchen</string>
@@ -71,7 +71,7 @@
         <item quantity="other">%d Gruppen</item>
     </plurals>
     <string name="faq_1_title">Ich möchte die sichtbaren Kontaktfelder ändern. Kann ich das machen?</string>
-    <string name="faq_1_text">Ja, alles, was du tun musst, ist folgendes: Gehe zu Einstellungen -&gt; Sichtbare Kontaktfelder bearbeiten. Dort kannst du auswählen, welche Felder sichtbar sein sollen. Einige sind standardmäßig deaktiviert, sodass du dort vielleicht neue Felder findest.</string>
+    <string name="faq_1_text">Ja, alles, was Sie tun müssen, ist Folgendes: Gehen Sie zu Einstellungen -&gt; Sichtbare Kontaktfelder bearbeiten. Dort können Sie auswählen, welche Felder sichtbar sein sollen. Einige sind standardmäßig deaktiviert, sodass Sie dort vielleicht neue Felder finden.</string>
     <string name="format_phone_numbers">Telefonnummern formatieren</string>
     <string name="street">Straße</string>
     <string name="neighborhood">Wohnungs- oder Zimmernummer</string>
