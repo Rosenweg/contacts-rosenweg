@@ -61,8 +61,8 @@ object RosenwegNextcloud {
     private const val ABSTAND_MS = 2 * 60 * 1000L
     const val APP = "Rosenweg Kontakte (Android)"
     const val TELEFON_APP = "ch.rosenweg4303.phone"
-    const val BESCHREIBUNG = "Deine Adressbücher aus der Rosenweg-Nextcloud erscheinen hier. Was du hier " +
-        "einträgst oder änderst, geht sofort zurück in die Nextcloud – mit Fotos, Gruppen und Geburtstagen."
+    const val BESCHREIBUNG = "Ihre Adressbücher aus der Rosenweg-Nextcloud erscheinen hier. Was Sie hier " +
+        "eintragen oder ändern, geht sofort zurück in die Nextcloud – mit Fotos, Gruppen und Geburtstagen."
 
     /** Geteilte Telefone: Android-Adressbuch, Ausloeser auf dessen Inhalte. */
     val PLAN = DavPlaner.Plan("kontakte", KontakteArbeit::class.java, listOf(ContactsContract.AUTHORITY_URI))
@@ -117,8 +117,8 @@ object RosenwegNextcloud {
     /** Privat ohne Nextcloud-Konto: kein lokaler Speicherort fuer neue Kontakte. */
     fun ohneZiel(c: Context) = privat(c) && !aktiv(c)
 
-    const val HINWEIS_NEU = "Neue Kontakte speichert Rosenweg Kontakte in deiner Rosenweg-Nextcloud. " +
-        "Verbinde dich zuerst mit der Nextcloud."
+    const val HINWEIS_NEU = "Neue Kontakte speichert Rosenweg Kontakte in Ihrer Rosenweg-Nextcloud. " +
+        "Verbinden Sie sich zuerst mit der Nextcloud."
 
     /** Seite "Rosenweg-Nextcloud" (Anmelden/Verbindung), wie in den Einstellungen. */
     fun verbinden(a: Activity) {
@@ -128,7 +128,7 @@ object RosenwegNextcloud {
         )
     }
 
-    const val HINWEIS_FREMD = "Dieser Kontakt liegt im Telefonbuch des Handys, nicht in deiner Rosenweg-Nextcloud. " +
+    const val HINWEIS_FREMD = "Dieser Kontakt liegt im Telefonbuch des Handys, nicht in Ihrer Rosenweg-Nextcloud. " +
         "Rosenweg Kontakte zeigt auf diesem Handy nur Nextcloud-Kontakte."
 
     /**
@@ -142,12 +142,12 @@ object RosenwegNextcloud {
     fun leerText(c: Context): Pair<String, String>? = when {
         !privat(c) -> null
         !aktiv(c) -> Pair(
-            "Hier erscheinen deine Adressbücher aus der Rosenweg-Nextcloud. Das Telefonbuch des Handys " +
+            "Hier erscheinen Ihre Adressbücher aus der Rosenweg-Nextcloud. Das Telefonbuch des Handys " +
                 "(Google, Samsung, SIM) zeigt Rosenweg Kontakte nicht an. Die Verbindung zur Nextcloud fehlt noch.",
             "Mit der Nextcloud verbinden"
         )
         else -> Pair(
-            "Deine Adressbücher in der Rosenweg-Nextcloud sind noch leer. Das Telefonbuch des Handys " +
+            "Ihre Adressbücher in der Rosenweg-Nextcloud sind noch leer. Das Telefonbuch des Handys " +
                 "(Google, Samsung, SIM) zeigt Rosenweg Kontakte nicht an.",
             "Neuer Kontakt"
         )
